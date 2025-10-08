@@ -1,0 +1,53 @@
+{{- $fullName := include "backstage.fullname" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullName }}
+  labels:
+    {{- include "backstage.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "backstage.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "backstage.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "backstage.serviceAccountName" . }}
+      containers:
+        - name: backstage
+          envFrom:
+          - configMapRef:
+              name: {{ $fullName }}-settings
+          - secretRef:
+              name: {{ $fullName }}-secrets
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+          - name: http
+            containerPort: 7007
+            protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 7007
+            periodSeconds: 3
+            timeoutSeconds: 1
+          volumeMounts:
+          - mountPath: /app/app-config.production.yaml
+            name: backstage-app-config
+            subPath: app-config.production.yaml
+      {{- if .Values.image.pullSecrets }}
+      imagePullSecrets:
+      {{- range .Values.image.pullSecrets }}
+      - name: {{ . | quote }}
+      {{- end}}
+      {{- end}}
+      volumes:
+      - configMap:
+          name: {{ $fullName }}-app-config
+        name: backstage-app-config

@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "backstage.fullname" . }}-settings
+  labels:
+    {{- include "backstage.labels" . | nindent 4 }}  
+data:
+  {{- if .Values.ingress.enabled }}
+  BACKSTAGE_BASE_URL: https://{{ .host}}
+  {{- else }}
+  BACKSTAGE_BASE_URL: http://localhost:7007
+  {{- end}}
+  NODE_ENV: production
+  GITHUB_APP_ID: "{{ .Values.settings.github_app_id }}"
+  POSTGRES_DATABASE: {{ .Values.settings.postgresql_database }} 
+  POSTGRES_HOST: {{ .Values.settings.postgresql_host }}
+  POSTGRES_PORT: "{{ .Values.settings.postgresql_port }}"
+  POSTGRES_USER: {{ .Values.settings.postgresql_user }}
+  AUTH_GITHUB_CLIENT_ID: {{ .Values.settings.github_client_id }}
+  AUTH_GITHUB_WEBHOOK_URL: http://banana # This shouldn't matter, no webhooks are actually used, but the github integration requires a value
+  AUTH_GITHUB_WEBHOOK_SECRET: banana # This shouldn't matter, no webhooks are actually used, but the github integration requires a value
+  ORG_IMPORT_URL: {{ .Values.settings.org_import_url }}
+  ADMIN_GROUP: {{ .Values.settings.admin_group }}
+  BACKSTAGE_ISSUES_URL: {{ .Values.settings.backstage_issues_url }}
+  AZURE_CLUSTER_API_SERVER_ADDRESS: {{ .Values.settings.azure_cluster_api_server_address }}

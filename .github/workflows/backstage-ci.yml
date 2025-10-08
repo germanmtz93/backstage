@@ -1,0 +1,38 @@
+# This workflow is responsible for linting the helm chart 
+# that deploys Backstage into Kubernetes
+
+name: Backstage CI
+
+on:
+  # pull_request:
+  #   paths:
+  #   - "charts/backstage/**"
+  #   - ".github/workflows/backstage-ci.yml"
+  #   branches:
+  #   -  main
+  workflow_dispatch:
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: kubernetes/charts/backstage
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Install Helm
+        uses: azure/setup-helm@v3
+        with:
+          version: 'latest'
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Lint Chart
+        run: |
+          helm lint --strict --quiet .

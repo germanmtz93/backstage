@@ -1,0 +1,97 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "backstage.fullname" . }}-app-config
+  labels:
+    {{- include "backstage.labels" . | nindent 4 }}  
+data:
+  app-config.production.yaml: |-
+    app:
+      title: Backstage
+      # Should be the same as backend.baseUrl when using the `app-backend` plugin.
+      baseUrl: ${BACKSTAGE_BASE_URL}
+      support: 
+        url: ${BACKSTAGE_ISSUES_URL}
+        items:
+          - title: Issues
+            icon: github
+            links:
+              - url: ${BACKSTAGE_ISSUES_URL}
+                title: GitHub Discussion
+    organization:
+      name: github-platform-engineering
+    auth:
+      environment: ${NODE_ENV}
+      providers:
+        github:
+          production:
+            clientId: ${AUTH_GITHUB_CLIENT_ID}
+            clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+    backend:
+      # Used for enabling authentication, secret is shared by all backend plugins
+      # See https://backstage.io/docs/tutorials/backend-to-backend-auth for
+      # information on the format
+      auth:
+        keys:
+          - secret: ${BACKEND_SECRET}
+      # Note that the baseUrl should be the URL that the browser and other clients
+      # should use when communicating with the backend, i.e. it needs to be
+      # reachable not just from within the backend host, but from all of your
+      # callers. When its value is "http://localhost:7007", it's strictly private
+      # and can't be reached by others.
+      baseUrl: ${BACKSTAGE_BASE_URL}
+      listen:
+        port: 7007
+        # The following host directive binds to all IPv4 interfaces when its value
+        # is "0.0.0.0". This is the most permissive setting. The right value depends
+        # on your specific deployment. If you remove the host line entirely, the
+        # backend will bind on the interface that corresponds to the backend.baseUrl
+        # hostname.
+        host: 0.0.0.0
+      # config options: https://node-postgres.com/api/client
+      database:
+        client: pg
+        connection:
+          host: ${POSTGRES_HOST}
+          port: ${POSTGRES_PORT}
+          user: ${POSTGRES_USER}
+          password: ${POSTGRES_PASSWORD}
+          ssl:
+            require: true
+    integrations:
+      github:
+        - host: github.com
+          apps:
+          - appId: ${GITHUB_APP_ID}
+            webhookUrl: ${AUTH_GITHUB_WEBHOOK_URL} #it might require a webhook url but a lot of examples just use smee.io
+            clientId: ${AUTH_GITHUB_CLIENT_ID}
+            clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+            webhookSecret: "${AUTH_GITHUB_WEBHOOK_SECRET}"
+            privateKey: ${AUTH_GITHUB_CLIENT_PRIVATE_KEY} #Private key from GitHub app in step 2
+    catalog:
+      locations:
+      {{- range .Values.catalog.locations }}
+      - {{- . | toYaml | indent 7 | trim | indent 1 }}
+      {{- end }}
+    techdocs:
+      builder: 'local'
+      publisher:
+        type: 'local'
+      generator:
+        runIn: 'local'
+    scaffolder:
+      # see https://backstage.io/docs/features/software-templates/configuration for software template options
+    orgImportUrl: ${ORG_IMPORT_URL}
+    adminGroup: ${ADMIN_GROUP}
+
+    # Kubernetes clusters
+    kubernetes:
+      serviceLocatorMethod:
+        type: 'multiTenant'
+      clusterLocatorMethods:
+        - type: 'config'
+          clusters:
+            - name: aks-tools-cluster
+              url: ${AZURE_CLUSTER_API_SERVER_ADDRESS}
+              authProvider: azure
+              skipTLSVerify: true

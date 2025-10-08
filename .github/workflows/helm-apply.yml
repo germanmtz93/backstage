@@ -1,0 +1,81 @@
+# This workflow is responsible for deploying the Backstage
+# helm chart into Kubernetes
+
+name: Helm
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Backstage container image tag to deploy'
+        default: 'main'
+        required: true
+        type: string
+      bump_pods:
+        description: 'Delete/recreate the Backstage pods?'
+        required: true 
+        default: true
+        type: boolean 
+
+env:
+  CLIENT_ID: "ad3311cb-69a0-49a9-b2c7-0e756538342f"
+  TENANT_ID: "9e2c6a16-2c0f-45c1-a107-7bc5cf1f7c5f"
+  SUBSCRIPTION_ID: "cb87be4f-1fc8-4539-bf00-cfe21a36e926"
+  AKS_RESOURCE_GROUP: "rg-aks-tools-cluster"
+  AKS_CLUSTER_NAME: "aks-tools-cluster"
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Install helm
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+        uses: azure/setup-helm@v3
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v3
+
+      - name: Login to Azure
+        uses: Azure/login@v1
+        with:
+          creds: '{"clientId":"${{ env.CLIENT_ID }}","clientSecret":"${{ secrets.WORKFLOW_SPN_SECRET }}","subscriptionId":"${{ env.SUBSCRIPTION_ID }}","tenantId":"${{ env.TENANT_ID }}"}'
+
+      - name: Login to Kubernetes
+        run: az aks get-credentials -g ${{ env.AKS_RESOURCE_GROUP }} -n ${{ env.AKS_CLUSTER_NAME }} --admin
+
+      - name: Load Secrets
+        run: |
+          cd kubernetes/backstage-plugin
+          echo "SERVICE_ACCOUNT=$(./create-sa.sh | awk '/:/{y=1;next}y')" >> $GITHUB_ENV
+          echo "CADATA=$(kubectl config view --raw -o go-template='{{index ((index (index .clusters 0) "cluster")) "certificate-authority-data"}}')" >> $GITHUB_ENV
+          echo "::add-mask::${{ env.CADATA }}"
+          
+      - name: Install Backstage
+        run: |
+          helm upgrade --install --namespace backstage --create-namespace \
+            -f ./kubernetes/helm-deploy/dev.values.yaml \
+            --set secrets.github_client_secret="${{ secrets.BACKSTAGE_GITHUB_CLIENT_SECRET }}" \
+            --set secrets.github_client_private_key="${{ secrets.BACKSTAGE_GITHUB_PRIVATE_KEY }}" \
+            --set secrets.postgresql_password="${{ secrets.BACKSTAGE_POSTGRESQL_PASSWORD }}" \
+            --set secrets.backend_secret="${{ secrets.BACKSTAGE_BACKEND_SECRET }}" \
+            --set image.tag="${{ inputs.image_tag }}" \
+            backstage ./kubernetes/charts/backstage
+
+      # This step is a low-tech way to ensure that the Backstage deployment actually uses your latest image
+      # This step is necessary if you are not changing the tag of the container image you are deploying
+      # from what is already deployed as the deployments will only automatically update if the image tag changes
+      - name: Delete / Recreate Backstage Pods
+        if: ${{ inputs.bump_pods }}
+        run: |
+          replicas=$(kubectl get deployment -n backstage backstage -o jsonpath="{.spec.replicas}")
+          echo "Scaling backstage deployment to 0, then back to $replicas"
+          kubectl scale -n backstage deployment/backstage --replicas 0
+          kubectl scale -n backstage deployment/backstage --replicas $replicas

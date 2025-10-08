@@ -1,0 +1,86 @@
+autoscaling:
+  enabled: false
+
+image:
+  repository: acrtoolsclusterca9fc3a4fc5d9b0b34370075eb45cf6c.azurecr.io/backstage
+  tag: main
+  pullPolicy: Always
+
+settings:
+  backstage_host: "localhost:7007"
+  github_app_id: "293583"
+  postgresql_database: BACKSTAGEDEMODB
+  postgresql_host: pgsrv-tools-backstage.postgres.database.azure.com
+  postgresql_port: "5432"
+  postgresql_user: psqladmin@pgsrv-tools-backstage
+  github_client_id: Iv1.4d9695ef49b7f22f
+  org_import_url: https://github.com/github-platform-engineering
+  admin_group: boxboat
+  backstage_issues_url: https://github.com/github-platform-engineering/backstage/issues
+  azure_cluster_api_server_address: https://tools-cluster-f6cb379b.hcp.eastus2.azmk8s.io
+
+serviceAccount:
+  create: true
+#  name: null
+azureIdentity:
+  enabled: true
+  clientId: "ad22b657-c8c7-4aab-aded-2f28c92b5900"
+
+#ingress:
+#  enabled: true
+#  annotations:
+#    kubernetes.io/ingress.class: azure/application-gateway
+#  hosts:
+#    - host: localhost:7007
+#      paths:
+#        - path: /
+#          pathType: Prefix
+#  tls: 
+#  - hosts:
+#      - backstage.azureboxboatdemos.com
+#    secretName: self-signed-tls-secret
+ingress:
+  enabled: false
+  annotations: []
+  hosts: []
+  tls: []
+
+catalog:
+  import:
+    entityFilename: catalog-info.yaml
+    pullRequestBranchName: backstage-integration
+  rules:
+    - allow: [Component, System, API, Resource, Location]
+  locations:
+#  - type: url
+#    target: https://github.com/github-platform-engineering/Backstage-templates/blob/main/scaffolder-templates/dna-*/template.yaml
+#    rules:
+#      - allow: [Template]
+#  - type: url
+#    target: https://github.com/github-platform-engineering/Backstage-templates/blob/main/scaffolder-templates/terraform-repository/template.yaml
+#    rules:
+#      - allow: [Template]
+#  - type: url
+#    target: https://github.com/github-platform-engineering/Backstage-templates/blob/main/scaffolder-templates/k8s-web-application/template.yaml
+#    rules:
+#      - allow: [Template]
+#  - type: url
+#    target: https://github.com/github-platform-engineering/Backstage-templates/blob/main/scaffolder-templates/k8s-web-application-v2/template.yaml
+#    rules:
+#      - allow: [Template]
+#  - type: url
+#    target: https://github.com/github-platform-engineering/Backstage-templates/blob/main/scaffolder-templates/k8s-web-application-v3/template.yaml
+#    rules:
+#      - allow: [Template]
+  - type: url
+    target: https://github.com/github-platform-engineering/Backstage-templates/blob/main/scaffolder-templates/azure-sql-database/template.yaml
+    rules:
+      - allow: [Template]
+  - type: url
+    target: https://github.com/github-platform-engineering/Backstage-templates/blob/main/scaffolder-templates/nodejs-api/template.yaml
+    rules:
+      - allow: [Template]
+  - type: url
+    target: https://github.com/github-platform-engineering/Backstage-templates/blob/main/scaffolder-templates/react-frontend/template.yaml
+    rules:
+      - allow: [Template]
